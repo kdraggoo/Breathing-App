@@ -92,7 +92,7 @@ export default function Home() {
         </View>
         <View style={styles.titleBlock} pointerEvents="none">
           <Text style={styles.title} accessibilityRole="header">
-            Dandelion Breaths
+            Whooshy
           </Text>
         </View>
         <View style={styles.bottom} pointerEvents="box-none">

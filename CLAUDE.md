@@ -6,7 +6,7 @@ Read `AGENTS.md` first: it covers Expo SDK conventions (fetch versioned docs bef
 
 ## Project
 
-"Dandelion Breaths": a kids' breathing app targeting the iOS App Store and Google Play. It's an Expo SDK 58 app with Expo Router and Continuous Native Generation, built and submitted with EAS. v1 has a single exercise: breathe in, then blow the dandelion's seeds away. The prototypes this replaced (a bare RN app and an older Expo app) live on the `archive/v0` branch for reference only.
+"Whooshy" (store title "Whooshy: Breathing for Kids", set in App Store Connect and the Play Console; `app.json` `name` is the short home-screen label): a kids' breathing app targeting the iOS App Store and Google Play. It's an Expo SDK 58 app with Expo Router and Continuous Native Generation, built and submitted with EAS. Every scene is the same exercise: breathe in, then blow to make something happen. The prototypes this replaced (a bare RN app and an older Expo app) live on the `archive/v0` branch for reference only.
 
 ## Commands
 
@@ -17,6 +17,7 @@ npx expo lint               # lint
 npx expo-doctor             # dependency/config health
 node scripts/generate-sounds.mjs   # regenerate assets/sounds/*.wav
 python3 scripts/generate-icons.py  # regenerate app icon, Android icon layers, splash, favicon (needs Pillow)
+python3 scripts/generate-store-assets.py  # compose App Store screenshots + creative assets from screenshots/ into store-assets/ios/ (needs Pillow, macOS)
 npx eas-cli@latest build --profile development|preview|production --platform ios|android
 npx eas-cli@latest submit --platform ios|android
 ```
