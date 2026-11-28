@@ -1,5 +1,5 @@
-"""Composes the App Store marketing images in store-assets/ios/ from raw
-simulator captures in screenshots/. Follows Apple's asset best practices:
+"""Composes the App Store and Google Play marketing images in store-assets/
+from raw simulator captures in screenshots/. Follows Apple's asset best practices:
 a short caption that adds to the screen rather than restating it, the real UI
 as the focal point, one consistent palette and type style across the set, the
 story ordered the way a family would use the app, and no prices, awards,
@@ -16,6 +16,16 @@ Outputs (RGB PNG, no alpha, as App Store Connect requires):
   store-assets/ios/ipad-13/      2064 x 2752 (required, app supports iPad)
   store-assets/ios/creative/     product page header 3840 x 1646 (21:9),
                                  search results 3840 x 2560 (3:2)
+  store-assets/android/phone/    1080 x 1920 (9:16; Play allows at most 2:1)
+  store-assets/android/tablet/   1440 x 2560 (9:16; fits both the 7-inch and
+                                 10-inch slots, which need 1080 px or more)
+  store-assets/android/feature-graphic.png  1024 x 500
+  store-assets/android/icon-512.png         512 x 512
+
+Play takes at most 8 screenshots per device type, so the Android sets use
+ANDROID, a subset of the iOS story. The captures come from iOS simulators,
+so the Android images paint out the iOS status bar (clock, signal, battery)
+and the iPadOS resize grip to keep other platforms' UI off the Play listing.
 
 Requires Pillow and macOS (uses the system SF Pro Rounded font).
 Run: python3 scripts/generate-store-assets.py
@@ -30,6 +40,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = ROOT / "screenshots"
 OUT = ROOT / "store-assets" / "ios"
+OUT_ANDROID = ROOT / "store-assets" / "android"
+ICON = ROOT / "assets" / "images" / "icon.png"
 FONT = "/System/Library/Fonts/SFNSRounded.ttf"
 
 # Keep in sync with src/constants/theme.ts
@@ -55,6 +67,39 @@ IPHONE = [
     ("done.png", "How does your\nbody feel?", "A calm check-in when you're done"),
     ("settings.png", "Grown-ups\nset the pace", "No ads. No accounts. No tracking."),
 ]
+
+# Play allows 8 per device type: drop the balloon (another traveling scene)
+# and the done check-in, keep the grown-up controls last.
+ANDROID = [item for item in IPHONE if item[0] not in ("sessions/6-balloon.png", "done.png")]
+
+# iOS chrome as boxes in capture pixels, keyed by capture width: iPhone 17
+# Pro and iPad Pro 13-inch. Status bar glyphs (clock, date, signal, wifi,
+# battery), plus the iPadOS window resize grip in the bottom-right corner.
+IOS_CHROME = {
+    1206: [(170, 60, 320, 135), (810, 60, 1100, 135)],
+    2064: [(30, 5, 320, 60), (1820, 5, 2040, 60), (2000, 2690, 2062, 2748)],
+}
+
+
+def strip_ios_chrome(shot):
+    """Paints over the iOS chrome boxes by blending, column by column,
+    between the background just above and just below each glyph box. The
+    backgrounds there are flat colors or gentle gradients, so this is clean."""
+    im = shot.convert("RGB")
+    px = im.load()
+    for x0, y0, x1, y1 in IOS_CHROME.get(im.width, []):
+        top, bottom = max(0, y0 - 1), y1 + 1
+        for x in range(x0, x1):
+            a, b = px[x, top], px[x, bottom]
+            for y in range(y0, y1 + 1):
+                t = (y - top) / (bottom - top)
+                px[x, y] = tuple(round(ca + (cb - ca) * t) for ca, cb in zip(a, b))
+    return im
+
+
+def load(src, strip):
+    shot = Image.open(SHOTS / src)
+    return strip_ios_chrome(shot) if strip else shot
 
 
 def font(size, weight="Bold"):
@@ -151,7 +196,7 @@ def text_block(img, title, subtitle, cx, top, max_w, title_px, sub_px):
     return y
 
 
-def screenshot(src, title, subtitle, size, kind, idx):
+def screenshot(src, title, subtitle, size, kind, idx, strip=False):
     W, H = size
     img = gradient(W, H, SKY_BOTTOM, SKY_TOP).convert("RGBA")
     hills(img, H * 0.86, H * 0.05)
@@ -171,8 +216,16 @@ def screenshot(src, title, subtitle, size, kind, idx):
     text_top = H * top + (2 - lines) * round(title_px * 1.08) / 2
     text_block(img, title, subtitle, W / 2, text_top, W * 0.86, title_px, sub_px)
     text_bottom = H * top + 2 * round(title_px * 1.08) + round(sub_px * 1.65)
-    dev, pad = device(Image.open(SHOTS / src), round(W * dev_w), radius, bezel)
-    y = round(text_bottom + H * 0.025) - pad
+    shot = load(src, strip)
+    y = round(text_bottom + H * 0.025)
+    dev_px = round(W * dev_w)
+    if strip:
+        # Play's 9:16 canvas: fit the device in the space under the caption
+        # (iPhone captures are taller than 9:16; iPad ones are wider).
+        fit_h = H - y - H * 0.035
+        dev_px = min(round(W * 0.88), round(fit_h / (shot.height / shot.width + 2 * bezel)))
+    dev, pad = device(shot, dev_px, radius, bezel)
+    y -= pad
     img.alpha_composite(dev, (round((W - dev.width) / 2), y))
     return img.convert("RGB")
 
@@ -208,6 +261,58 @@ def creative(size, title, subtitle, shots):
     return img.convert("RGB")
 
 
+def feature_graphic():
+    """Play's 1024 x 500 banner: the icon and name on the left, two scenes on
+    the right, everything clear of the edges Play may crop."""
+    W, H = 1024, 500
+    img = gradient(W, H, SKY_TOP, SKY_BOTTOM).convert("RGBA")
+    hills(img, H * 0.82, H * 0.07)
+    scatter_seeds(img, 9, (W * 0.04, H * 0.06, W * 0.55, H * 0.6), H * 0.06, random.Random(1024))
+
+    icon = Image.open(ICON).convert("RGBA").resize((150, 150), Image.LANCZOS)
+    mask = Image.new("L", icon.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, 149, 149], 34, fill=255)
+    shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle([80, 92, 230, 242], 34, fill=(20, 40, 70, 70))
+    img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(10)))
+    img.paste(icon, (80, 80), mask)
+
+    d = ImageDraw.Draw(img)
+    d.text((78, 255), "Whooshy", font=font(84, "Heavy"), fill=INK)
+    d.text((82, 355), "Breathe in. Then whoosh!", font=font(34, "Semibold"), fill=INK_SOFT)
+
+    x = 560
+    for src, h, y in (("sessions/3-bubbles.png", 400, 70), ("sessions/1-dandelion.png", 440, 40)):
+        shot = load(src, True)
+        dev, pad = device(shot, round(h * shot.width / shot.height / 1.06), 0.125, 0.028)
+        img.alpha_composite(dev, (x - pad, y - pad))
+        x += dev.width - 2 * pad + 24
+    return img.convert("RGB")
+
+
+def android():
+    sets = {
+        "phone": ((1080, 1920), "phone", ANDROID),
+        "tablet": ((1440, 2560), "tablet",
+                   [("ipad/" + Path(s).name, t, st) for s, t, st in ANDROID
+                    if (SHOTS / "ipad" / Path(s).name).exists()]),
+    }
+    for name, (size, kind, items) in sets.items():
+        d = OUT_ANDROID / name
+        d.mkdir(parents=True, exist_ok=True)
+        for old in d.glob("*.png"):
+            old.unlink()
+        for i, (src, title, sub) in enumerate(items[:8], 1):
+            img = screenshot(src, title, sub, size, kind, i, strip=True)
+            img.save(d / f"{i:02d}-{Path(src).stem}.png", optimize=True)
+        print(f"android/{name}: {min(8, len(items))} images at {size[0]}x{size[1]}")
+
+    feature_graphic().save(OUT_ANDROID / "feature-graphic.png", optimize=True)
+    Image.open(ICON).convert("RGB").resize((512, 512), Image.LANCZOS).save(
+        OUT_ANDROID / "icon-512.png", optimize=True)
+    print("android: feature graphic 1024x500, icon 512x512")
+
+
 def main():
     sets = {
         "iphone-6.9": ((1320, 2868), "phone", IPHONE),
@@ -235,6 +340,8 @@ def main():
     creative((3840, 2560), "Calm breathing, made playful", "Breathe in, then blow to make something happen",
              trio).save(c / "search-results-3x2.png", optimize=True)
     print("creative: product page header 3840x1646, search results 3840x2560")
+
+    android()
 
 
 if __name__ == "__main__":
