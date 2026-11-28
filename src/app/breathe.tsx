@@ -5,6 +5,7 @@ import Animated, {
   cancelAnimation,
   Easing,
   FadeIn,
+  ReduceMotion,
   useAnimatedReaction,
   useReducedMotion,
   useSharedValue,
@@ -62,7 +63,13 @@ export default function Breathe() {
       scheduleOnUI(() => {
         'worklet';
         if (from !== undefined) elapsed.value = from;
-        elapsed.value = withTiming(breaths, { duration: (breaths - elapsed.value) * total, easing: Easing.linear });
+        // `elapsed` is the session clock, not decoration. Reanimated's default (ReduceMotion.System)
+        // would jump it straight to the end when Reduce Motion is on; scenes damp their own motion.
+        elapsed.value = withTiming(breaths, {
+          duration: (breaths - elapsed.value) * total,
+          easing: Easing.linear,
+          reduceMotion: ReduceMotion.Never,
+        });
       });
     },
     [session, elapsed],
@@ -146,8 +153,11 @@ export default function Breathe() {
           ? null
           : promptFor(phase);
 
+  const canPause = status === 'running' || status === 'paused';
+
   return (
-    <View style={styles.root}>
+    // The escape gesture (VoiceOver two-finger scrub) does what the close button does.
+    <View style={styles.root} onAccessibilityEscape={() => router.back()}>
       <Sky />
       <scene.Visual
         width={width}
@@ -158,66 +168,77 @@ export default function Breathe() {
         breaths={session.breaths}
         reduceMotion={reduceMotion}
       />
+      {/* Tap-anywhere-to-pause sits behind the controls as a sibling, not around them: a Pressable
+          is a single accessibility element, so wrapping the controls hid them from VoiceOver.
+          Non-interactive overlay content uses pointerEvents="none" so taps on it still reach this. */}
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={onScreenPress}
-        disabled={status === 'ready' || status === 'done'}
+        disabled={!canPause}
         accessibilityRole="button"
         accessibilityLabel={status === 'paused' ? 'Keep going' : 'Pause'}
-      >
-        <SafeAreaView style={styles.overlay}>
-          <View style={styles.top}>
-            <Pressable
-              onPress={() => router.back()}
-              style={styles.close}
-              accessibilityRole="button"
-              accessibilityLabel="Stop and go home"
-              hitSlop={12}
-            >
-              <Text style={styles.closeText}>✕</Text>
-            </Pressable>
-            <View
-              style={styles.dots}
-              accessible
-              accessibilityLabel={`Breath ${Math.min(breath + 1, session.breaths)} of ${session.breaths}`}
-            >
-              {Array.from({ length: session.breaths }, (_, i) => (
-                <View key={i} style={[styles.dot, i < breath && styles.dotFull]} />
-              ))}
-            </View>
-            <View style={styles.close} />
+        accessibilityElementsHidden={!canPause}
+        importantForAccessibility={canPause ? 'auto' : 'no-hide-descendants'}
+      />
+      <SafeAreaView style={styles.overlay} pointerEvents="box-none">
+        <View style={styles.top} pointerEvents="box-none">
+          <Pressable
+            onPress={() => router.back()}
+            style={styles.close}
+            accessibilityRole="button"
+            accessibilityLabel="Stop and go home"
+            hitSlop={12}
+          >
+            <Text style={styles.closeText}>✕</Text>
+          </Pressable>
+          <View
+            style={styles.dots}
+            pointerEvents="none"
+            accessible
+            accessibilityLabel={`Breath ${Math.min(breath + 1, session.breaths)} of ${session.breaths}`}
+          >
+            {Array.from({ length: session.breaths }, (_, i) => (
+              <View key={i} style={[styles.dot, i < breath && styles.dotFull]} />
+            ))}
           </View>
+          <View style={styles.close} />
+        </View>
 
-          {status === 'done' && (
-            <Animated.View entering={FadeIn.duration(400)} style={styles.center}>
-              <View style={[styles.card, styles.doneCard]}>
-                <Text style={styles.doneTitle}>You did it!</Text>
-                <Text style={styles.hint}>
-                  {scene.done(session.breaths)}
-                  {'\n'}How does your body feel?
-                </Text>
-                <View style={styles.doneButtons}>
-                  <Pressable style={[styles.button, styles.secondary]} onPress={() => router.back()} accessibilityRole="button">
-                    <Text style={[styles.buttonText, styles.secondaryText]}>Home</Text>
-                  </Pressable>
-                  <Pressable style={styles.button} onPress={begin} accessibilityRole="button">
-                    <Text style={styles.buttonText}>Again</Text>
-                  </Pressable>
-                </View>
+        {status === 'done' && (
+          <Animated.View entering={FadeIn.duration(400)} style={styles.center} pointerEvents="box-none">
+            <View style={[styles.card, styles.doneCard]}>
+              <Text style={styles.doneTitle}>You did it!</Text>
+              <Text style={styles.hint}>
+                {scene.done(session.breaths)}
+                {'\n'}How does your body feel?
+              </Text>
+              <View style={styles.doneButtons}>
+                <Pressable style={[styles.button, styles.secondary]} onPress={() => router.back()} accessibilityRole="button">
+                  <Text style={[styles.buttonText, styles.secondaryText]}>Home</Text>
+                </Pressable>
+                <Pressable style={styles.button} onPress={begin} accessibilityRole="button">
+                  <Text style={styles.buttonText}>Again</Text>
+                </Pressable>
               </View>
-            </Animated.View>
-          )}
-
-          {prompt && (
-            <View style={styles.bottom}>
-              <Animated.View key={`${status}-${phase}`} entering={FadeIn.duration(350)} style={styles.card}>
-                <Text style={styles.title}>{prompt.title}</Text>
-                <Text style={styles.hint}>{prompt.hint}</Text>
-              </Animated.View>
             </View>
-          )}
-        </SafeAreaView>
-      </Pressable>
+          </Animated.View>
+        )}
+
+        {prompt && (
+          <View style={styles.bottom} pointerEvents="none">
+            <Animated.View
+              key={`${status}-${phase}`}
+              entering={FadeIn.duration(350)}
+              style={styles.card}
+              accessible
+              accessibilityLabel={`${prompt.title}. ${prompt.hint}`}
+            >
+              <Text style={styles.title}>{prompt.title}</Text>
+              <Text style={styles.hint}>{prompt.hint}</Text>
+            </Animated.View>
+          </View>
+        )}
+      </SafeAreaView>
     </View>
   );
 }
