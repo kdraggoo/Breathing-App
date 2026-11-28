@@ -14,9 +14,16 @@ export const colors = {
   card: 'rgba(255,255,255,0.96)',
   // Breath counter dots; the outline keeps them visible on both sky and light indoor scenes.
   dotEmpty: 'rgba(255,255,255,0.6)',
-  dotFull: '#2F7D4F',
+  // Darker than `button` so filled dots reach 3:1 against the top of the sky (WCAG 1.4.11).
+  dotFull: '#1F5E3A',
   dotOutline: 'rgba(34,50,77,0.3)',
 };
+
+// Caps on Dynamic Type / font scale for text drawn over full-screen scenes (home and session),
+// where there is no room to scroll. 2x meets WCAG 1.4.4; titles and the logo stop sooner so they
+// don't break mid-word. List screens like settings scale without a cap.
+export const MAX_TEXT_SCALE = 2;
+export const MAX_TITLE_SCALE = 1.5;
 
 /** Seconds for each phase of one breath, in order: inhale, hold, exhale, holdOut (hold after exhaling). */
 export type PhaseDurations = { inhale: number; hold: number; exhale: number; holdOut: number };

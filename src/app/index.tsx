@@ -14,7 +14,7 @@ import { useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Sky } from '@/components/sky';
-import { colors } from '@/constants/theme';
+import { colors, MAX_TEXT_SCALE, MAX_TITLE_SCALE } from '@/constants/theme';
 import { SCENES } from '@/lib/scenes';
 import { updateSettings, useSettings } from '@/lib/settings';
 
@@ -75,7 +75,8 @@ export default function Home() {
         onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
       >
         {pages.map((s, page) => (
-          <View key={page} style={{ width, height, overflow: 'hidden' }}>
+          // Illustrations, so Smart Invert should leave them alone.
+          <View key={page} style={{ width, height, overflow: 'hidden' }} accessibilityIgnoresInvertColors>
             <Sky />
             <s.Visual width={width} height={height} elapsed={elapsed} fresh={fresh} timing={STILL} showRing={false} />
           </View>
@@ -86,26 +87,27 @@ export default function Home() {
         <View style={styles.top} pointerEvents="box-none">
           <Link href="/settings" asChild>
             <Pressable style={styles.grownUps} accessibilityRole="button" accessibilityLabel="Settings for grown-ups" hitSlop={12}>
-              <Text style={styles.grownUpsText}>Grown-ups</Text>
+              <Text style={styles.grownUpsText} maxFontSizeMultiplier={MAX_TEXT_SCALE}>Grown-ups</Text>
             </Pressable>
           </Link>
         </View>
         <View style={styles.titleBlock} pointerEvents="none">
-          <Text style={styles.title} accessibilityRole="header">
+          <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_TITLE_SCALE}>
             Whooshy
           </Text>
         </View>
         <View style={styles.bottom} pointerEvents="box-none">
-          <Text style={styles.subtitle} pointerEvents="none">
+          <Text style={styles.subtitle} pointerEvents="none" maxFontSizeMultiplier={MAX_TEXT_SCALE}>
             {scene.tagline}
           </Text>
           <Pressable
             style={({ pressed }) => [styles.start, pressed && styles.pressed]}
             onPress={() => router.push({ pathname: '/breathe', params: { scene: scene.id } })}
             accessibilityRole="button"
-            accessibilityLabel={`Start breathing with ${scene.name}`}
+            // Starts with the visible text so Voice Control's "Tap Let's breathe" finds it.
+            accessibilityLabel={`Let's breathe with ${scene.name}`}
           >
-            <Text style={styles.startText}>Let&apos;s breathe</Text>
+            <Text style={styles.startText} maxFontSizeMultiplier={MAX_TEXT_SCALE}>Let&apos;s breathe</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -141,5 +143,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
-  startText: { color: colors.buttonText, fontSize: 22, fontWeight: '800' },
+  startText: { color: colors.buttonText, fontSize: 22, fontWeight: '800', textAlign: 'center' },
 });

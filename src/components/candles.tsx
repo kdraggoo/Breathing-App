@@ -77,7 +77,17 @@ export function Candles({ width, height, elapsed, fresh, timing, reduceMotion = 
       )}
       <Cake width={width} height={height} cx={cx} cakeTop={cakeTop} CW={CW} xs={xs} candleW={candleW} candleH={candleH} candleTop={candleTop} />
       {xs.map((x, i) => (
-        <Smoke key={`s${i}`} index={i} x={x} y={flameTop} size={fw * 1.4} rise={height * 0.16} elapsed={elapsed} timing={timing} />
+        <Smoke
+          key={`s${i}`}
+          index={i}
+          x={x}
+          y={flameTop}
+          size={fw * 1.4}
+          rise={height * 0.16}
+          elapsed={elapsed}
+          timing={timing}
+          reduceMotion={reduceMotion}
+        />
       ))}
       {xs.map((x, i) => (
         <Flame
@@ -139,18 +149,25 @@ type SmokeProps = {
   rise: number;
   elapsed: SharedValue<number>;
   timing: BreathTiming;
+  reduceMotion: boolean;
 };
 
 // A curl of smoke that rises from a candle after its flame goes out, until the end of the breath.
-function Smoke({ index, x, y, size, rise, elapsed, timing }: SmokeProps) {
+// With reduced motion it fades in place, barely rising and without the sideways curl.
+function Smoke({ index, x, y, size, rise, elapsed, timing, reduceMotion }: SmokeProps) {
   const style = useAnimatedStyle(() => {
     const c = elapsed.value - Math.floor(elapsed.value);
     const outAt = timing.exhaleStart + (RELEASE[index] + OUT_TIME * 0.5) * (timing.exhaleEnd - timing.exhaleStart);
     if (c < outAt) return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 0.6 }] };
     const p = (c - outAt) / (1 - outAt);
+    const motion = reduceMotion ? 0.15 : 1;
     return {
       opacity: 0.75 * Math.sin(Math.PI * p),
-      transform: [{ translateX: Math.sin(p * Math.PI * 2) * size * 0.4 }, { translateY: -p * rise }, { scale: 0.6 + 0.9 * p }],
+      transform: [
+        { translateX: Math.sin(p * Math.PI * 2) * size * 0.4 * (reduceMotion ? 0 : 1) },
+        { translateY: -p * rise * motion },
+        { scale: 0.6 + 0.9 * p * motion },
+      ],
     };
   });
   return (
