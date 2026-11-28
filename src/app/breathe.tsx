@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { Sky } from '@/components/sky';
-import { colors } from '@/constants/theme';
+import { colors, MAX_TEXT_SCALE, MAX_TITLE_SCALE } from '@/constants/theme';
 import { breathTiming, type Phase, PHASES, phaseStep } from '@/lib/breath';
 import { useBreathCues } from '@/lib/feedback';
 import { getScene } from '@/lib/scenes';
@@ -158,16 +158,19 @@ export default function Breathe() {
   return (
     // The escape gesture (VoiceOver two-finger scrub) does what the close button does.
     <View style={styles.root} onAccessibilityEscape={() => router.back()}>
-      <Sky />
-      <scene.Visual
-        width={width}
-        height={height}
-        elapsed={elapsed}
-        fresh={fresh}
-        timing={session}
-        breaths={session.breaths}
-        reduceMotion={reduceMotion}
-      />
+      {/* Illustrations, so Smart Invert should leave them alone. */}
+      <View style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors>
+        <Sky />
+        <scene.Visual
+          width={width}
+          height={height}
+          elapsed={elapsed}
+          fresh={fresh}
+          timing={session}
+          breaths={session.breaths}
+          reduceMotion={reduceMotion}
+        />
+      </View>
       {/* Tap-anywhere-to-pause sits behind the controls as a sibling, not around them: a Pressable
           is a single accessibility element, so wrapping the controls hid them from VoiceOver.
           Non-interactive overlay content uses pointerEvents="none" so taps on it still reach this. */}
@@ -189,7 +192,7 @@ export default function Breathe() {
             accessibilityLabel="Stop and go home"
             hitSlop={12}
           >
-            <Text style={styles.closeText}>✕</Text>
+            <Text style={styles.closeText} maxFontSizeMultiplier={MAX_TITLE_SCALE}>✕</Text>
           </Pressable>
           <View
             style={styles.dots}
@@ -207,17 +210,17 @@ export default function Breathe() {
         {status === 'done' && (
           <Animated.View entering={FadeIn.duration(400)} style={styles.center} pointerEvents="box-none">
             <View style={[styles.card, styles.doneCard]}>
-              <Text style={styles.doneTitle}>You did it!</Text>
-              <Text style={styles.hint}>
+              <Text style={styles.doneTitle} maxFontSizeMultiplier={MAX_TITLE_SCALE}>You did it!</Text>
+              <Text style={styles.hint} maxFontSizeMultiplier={MAX_TEXT_SCALE}>
                 {scene.done(session.breaths)}
                 {'\n'}How does your body feel?
               </Text>
               <View style={styles.doneButtons}>
                 <Pressable style={[styles.button, styles.secondary]} onPress={() => router.back()} accessibilityRole="button">
-                  <Text style={[styles.buttonText, styles.secondaryText]}>Home</Text>
+                  <Text style={[styles.buttonText, styles.secondaryText]} maxFontSizeMultiplier={MAX_TEXT_SCALE}>Home</Text>
                 </Pressable>
                 <Pressable style={styles.button} onPress={begin} accessibilityRole="button">
-                  <Text style={styles.buttonText}>Again</Text>
+                  <Text style={styles.buttonText} maxFontSizeMultiplier={MAX_TEXT_SCALE}>Again</Text>
                 </Pressable>
               </View>
             </View>
@@ -233,8 +236,8 @@ export default function Breathe() {
               accessible
               accessibilityLabel={`${prompt.title}. ${prompt.hint}`}
             >
-              <Text style={styles.title}>{prompt.title}</Text>
-              <Text style={styles.hint}>{prompt.hint}</Text>
+              <Text style={styles.title} maxFontSizeMultiplier={MAX_TITLE_SCALE}>{prompt.title}</Text>
+              <Text style={styles.hint} maxFontSizeMultiplier={MAX_TEXT_SCALE}>{prompt.hint}</Text>
             </Animated.View>
           </View>
         )}
@@ -274,7 +277,8 @@ const styles = StyleSheet.create({
   hint: { fontSize: 18, color: colors.inkSoft, textAlign: 'center', lineHeight: 25 },
   doneCard: { gap: 10, paddingVertical: 28 },
   doneTitle: { fontSize: 36, fontWeight: '800', color: colors.ink },
-  doneButtons: { flexDirection: 'row', gap: 12, marginTop: 8 },
+  // Wraps so the buttons stack instead of overflowing at the largest text sizes.
+  doneButtons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 8 },
   button: {
     backgroundColor: colors.button,
     borderWidth: 2,

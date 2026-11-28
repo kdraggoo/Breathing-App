@@ -1,6 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 
-import { BREATH_COUNTS, colors, PHASE_LIMITS, PRESETS, type PhaseDurations } from '@/constants/theme';
+import { BREATH_COUNTS, colors, MAX_TITLE_SCALE, PHASE_LIMITS, PRESETS, type PhaseDurations } from '@/constants/theme';
 import { updateSettings, useSettings } from '@/lib/settings';
 
 const PHASE_ROWS: { phase: keyof PhaseDurations; label: string; detail?: string }[] = [
@@ -11,6 +11,11 @@ const PHASE_ROWS: { phase: keyof PhaseDurations; label: string; detail?: string 
 ];
 
 const PHASE_KEYS = PHASE_ROWS.map((r) => r.phase);
+
+/** True at accessibility text sizes, where side-by-side rows no longer fit and controls stack instead. */
+function useLargeText() {
+  return useWindowDimensions().fontScale >= 1.5;
+}
 
 function formatDuration(seconds: number) {
   if (seconds < 60) return `${seconds} seconds`;
@@ -104,11 +109,12 @@ function Stepper({
   max: number;
   onChange: (v: number) => void;
 }) {
+  const large = useLargeText();
   const valueText = value === 0 ? 'Off' : `${value} sec`;
   const step = (delta: number) => onChange(Math.min(max, Math.max(min, value + delta)));
   return (
     <View
-      style={styles.row}
+      style={[styles.row, large && styles.rowStacked]}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={detail ? `${label} ${detail}` : label}
@@ -137,7 +143,9 @@ function StepButton({ symbol, disabled, onPress }: { symbol: string; disabled: b
       hitSlop={6}
       style={({ pressed }) => [styles.stepButton, pressed && styles.stepButtonPressed, disabled && styles.stepButtonDisabled]}
     >
-      <Text style={styles.stepSymbol}>{symbol}</Text>
+      <Text style={styles.stepSymbol} maxFontSizeMultiplier={MAX_TITLE_SCALE}>
+        {symbol}
+      </Text>
     </Pressable>
   );
 }
@@ -151,17 +159,19 @@ function Segmented<T extends string | number>({
   value: T;
   onChange: (v: T) => void;
 }) {
+  const large = useLargeText();
   return (
-    <View style={styles.segmented} accessibilityRole="radiogroup">
+    <View style={[styles.segmented, large && styles.segmentedStacked]} accessibilityRole="radiogroup">
       {options.map((o) => {
         const selected = o.value === value;
         return (
           <Pressable
             key={String(o.value)}
             onPress={() => onChange(o.value)}
-            style={[styles.segment, selected && styles.segmentSelected]}
+            style={[styles.segment, large && styles.segmentStacked, selected && styles.segmentSelected]}
             accessibilityRole="radio"
-            accessibilityState={{ selected }}
+            // TalkBack reads radios by "checked"; VoiceOver's convention is "selected".
+            accessibilityState={Platform.OS === 'android' ? { checked: selected } : { selected }}
           >
             <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{o.label}</Text>
           </Pressable>
@@ -186,14 +196,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
+  rowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 8 },
   rowLabel: { fontSize: 17, color: colors.ink },
   rowText: { flexShrink: 1, gap: 2 },
   rowDetail: { fontSize: 13, color: colors.inkSoft },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // A minimum rather than a fixed size, so the button grows with the symbol at large text sizes.
   stepButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    minWidth: 40,
+    minHeight: 40,
+    padding: 4,
+    borderRadius: 999,
     backgroundColor: '#E3EAF0',
     alignItems: 'center',
     justifyContent: 'center',
@@ -203,7 +216,9 @@ const styles = StyleSheet.create({
   stepSymbol: { fontSize: 22, fontWeight: '600', color: colors.ink, lineHeight: 26 },
   stepValue: { fontSize: 17, fontWeight: '600', color: colors.ink, minWidth: 56, textAlign: 'center' },
   segmented: { flexDirection: 'row', backgroundColor: '#E3EAF0', borderRadius: 12, padding: 4, gap: 4 },
+  segmentedStacked: { flexDirection: 'column' },
   segment: { flex: 1, paddingVertical: 12, borderRadius: 9, alignItems: 'center' },
+  segmentStacked: { flex: 0 },
   segmentSelected: { backgroundColor: '#FFFFFF' },
   segmentText: { fontSize: 17, color: colors.inkSoft, fontWeight: '600' },
   segmentTextSelected: { color: colors.ink },
