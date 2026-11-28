@@ -17,7 +17,7 @@ npx expo lint               # lint
 npx expo-doctor             # dependency/config health
 node scripts/generate-sounds.mjs   # regenerate assets/sounds/*.wav
 python3 scripts/generate-icons.py  # regenerate app icon, Android icon layers, splash, favicon (needs Pillow)
-python3 scripts/generate-store-assets.py  # compose App Store screenshots + creative assets from screenshots/ into store-assets/ios/ (needs Pillow, macOS)
+python3 scripts/generate-store-assets.py  # compose App Store and Google Play screenshots + creative assets from screenshots/ into store-assets/ios/ and store-assets/android/ (needs Pillow, macOS)
 npx eas-cli@latest build --profile development|preview|production --platform ios|android
 npx eas-cli@latest submit --platform ios|android
 ```
@@ -41,3 +41,4 @@ There is no test suite yet.
 - The `expo-audio` plugin is configured with `microphonePermission: false`, `recordAudioAndroid: false` and `enableBackgroundPlayback: false`. This keeps the mic permission and the Android foreground-service declaration out of the binaries. Don't remove these.
 - The bundle ID and package name are `com.draggoo.childbreathing`. They can't be changed once a build is published.
 - `eas.json` uses remote app versioning (`autoIncrement` on production).
+- Android `eas submit` reads the Play service account key from `google-service-account.json` (gitignored, never commit it) and uploads to the internal track; promote releases in the Play Console. Google's API can't create an app's first release, so the first AAB must be uploaded by hand.
