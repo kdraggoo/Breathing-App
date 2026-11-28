@@ -17,6 +17,9 @@
   },
   "submit": {
     "production": {
+      "ios": {
+        "ascAppId": "6831796279"
+      },
       "android": {
         "serviceAccountKeyPath": "./google-service-account.json",
         "track": "internal"
